@@ -55,10 +55,24 @@ class SuiteResult:
 
 
 class ProviderClient:
-    def __init__(self, base_url: str, api_key: str, timeout: float = 45.0) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        api_key: str,
+        timeout: float = 45.0,
+        provider_only: str = "",
+    ) -> None:
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.timeout = timeout
+        self.provider_only = provider_only.strip()
+
+    def _with_provider(self, payload: dict[str, Any] | None) -> dict[str, Any] | None:
+        if not self.provider_only or payload is None:
+            return payload
+        out = dict(payload)
+        out["provider"] = {"only": [self.provider_only], "allow_fallbacks": False}
+        return out
 
     def request(
         self,
@@ -69,6 +83,7 @@ class ProviderClient:
         timeout: float | None = None,
     ) -> tuple[int, str, float, dict[str, str]]:
         url = f"{self.base_url}{path}"
+        payload = self._with_provider(payload)
         data = json.dumps(payload).encode("utf-8") if payload is not None else None
         key = self.api_key if api_key_override is None else api_key_override
         headers = {
@@ -96,7 +111,7 @@ class ProviderClient:
         self, payload: dict[str, Any], timeout: float | None = None
     ) -> tuple[int, dict[str, Any]]:
         url = f"{self.base_url}/chat/completions"
-        data = json.dumps(payload).encode("utf-8")
+        data = json.dumps(self._with_provider(payload)).encode("utf-8")
         req = urllib.request.Request(
             url,
             data=data,
@@ -756,12 +771,13 @@ def main() -> int:
     parser.add_argument("--vision", action="store_true", help="Enable Suite 7 (Vision + strict JSON schema)")
     parser.add_argument("--skip-prefix-cache", action="store_true", help="Skip Suite 8 (Prefix caching check)")
     parser.add_argument("--burst-size", type=int, default=16, help="Concurrent request count for Suite 9 (default: 16)")
+    parser.add_argument("--provider-only", default="", help="Optional OpenRouter upstream provider pin (injects provider.only with allow_fallbacks=false)")
     parser.add_argument("--timeout", type=float, default=45.0, help="Per-request timeout seconds (default: 45)")
     parser.add_argument("--json", action="store_true", help="Print machine-readable JSON verdict to stdout")
     parser.add_argument("--json-out", default="", help="Optional path to write full JSON report")
     args = parser.parse_args()
 
-    client = ProviderClient(args.base_url, args.api_key, timeout=args.timeout)
+    client = ProviderClient(args.base_url, args.api_key, timeout=args.timeout, provider_only=args.provider_only)
     t_start = time.perf_counter()
 
     suites = [
