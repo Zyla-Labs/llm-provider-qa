@@ -38,6 +38,20 @@ python3 provider_qa.py \
 
 Omit `--vision` for text-only models (suite 7 marks `SKIP`). Pass `--skip-prefix-cache` if the endpoint does not expose `cached_tokens`.
 
+### Pinning a Specific Upstream Provider (OpenRouter Benchmarks)
+
+To reproduce provider-by-provider benchmarks through OpenRouter without silent fallback, pass `--provider-only`:
+
+```bash
+python3 provider_qa.py \\
+  --base-url "https://openrouter.ai/api/v1" \\
+  --api-key "$OPENROUTER_API_KEY" \\
+  --model "qwen/qwen3-vl-8b-instruct" \\
+  --provider-only "Parasail" \\
+  --vision \\
+  --burst-size 8
+```
+
 ### CI / Provider Onboarding Mode (JSON Output + Exit Code)
 
 Returns exit code `0` (`GO`) when all active suites pass, or `1` (`NO_GO`) if any suite fails:
